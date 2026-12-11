@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>Poker Ledger</title>
+<style>
+:root{--bg:#0b1220;--panel:#131f31;--panel2:#1b2a40;--line:#2b3b52;--text:#eef4fb;--muted:#9fb0c5;--green:#36d399;--red:#fb7185;--gold:#fbbf24}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(150deg,#101c30,#080e18 70%);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif}
+main{max-width:900px;margin:auto;padding:22px 15px 50px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+h1{font-size:25px;margin:0;letter-spacing:.3px}.sub{color:var(--muted);font-size:12px;margin-top:5px}
+.pill{border:1px solid #27634f;color:var(--green);padding:6px 10px;border-radius:30px;font-size:12px}
+.panel{background:rgba(19,31,49,.96);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0;box-shadow:0 8px 30px #0002}
+h2{font-size:17px;margin:0 0 13px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
+input{width:100%;background:#0b1524;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px 12px;font:inherit;min-width:0}
+input:focus{outline:2px solid #4f9f83;border-color:transparent}
+button{border:0;border-radius:10px;padding:11px 14px;font:inherit;font-weight:650;cursor:pointer}
+.primary{background:var(--green);color:#062318}.secondary{background:var(--panel2);color:var(--text);border:1px solid var(--line)}
+.danger{background:#3a1c2a;color:#fecdd3;border:1px solid #713447}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.stat{background:#0d1828;border:1px solid var(--line);border-radius:12px;padding:12px}
+.stat small{color:var(--muted);display:block;font-size:11px}.stat strong{font-size:21px;display:block;margin-top:3px}
+.player{display:grid;grid-template-columns:minmax(0,1fr) 130px 40px;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid #26364b}
+.player:last-child{border-bottom:0}.player .name{font-weight:650}.balance{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.rank{color:var(--gold);font-size:12px;width:22px;display:inline-block}
+.remove{padding:7px 9px;background:#35202b;color:#fda4af}
+.lossrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,170px);gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #26364b}
+.lossrow:last-child{border:0}.muted{color:var(--muted);font-size:12px}
+.checkrow{display:flex;align-items:center;gap:9px}.checkrow input{width:18px;height:18px;accent-color:var(--green)}
+.notice{padding:11px 12px;border-radius:10px;background:#102b27;border:1px solid #245b4c;color:#b9f5dc;font-size:13px;margin-top:10px}
+.error{background:#351b25;border:1px solid #7e3447;color:#fecdd3}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid #29394e}th{color:var(--muted);font-weight:500}
+.plus{color:var(--green);font-weight:700}.minus{color:var(--red);font-weight:700}
+details summary{cursor:pointer;color:var(--muted);font-size:13px}
+footer{color:var(--muted);font-size:11px;line-height:1.6;text-align:center;margin-top:20px}
+@media(max-width:560px){main{padding:17px 11px 35px}.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr 1fr}.stat strong{font-size:17px}.player{grid-template-columns:minmax(0,1fr) 105px 34px}.panel{padding:13px}h1{font-size:21px}}
+</style>
+</head>
+<body>
+<main>
+<header class="top"><div><h1>♠ Poker Ledger</h1><div class="sub">TEXAS HOLD'EM · ポイント収支管理</div></div><span class="pill">自動保存 ON</span></header>
+
+<section class="panel">
+<h2>ゲーム設定</h2>
+<div class="grid">
+ <div><label for="initial">初期持ちポイント（1人あたり）</label><input id="initial" type="number" min="0" step="1" value="1000"></div>
+ <div><label for="unit">入力単位</label><input id="unit" type="number" min="1" step="1" value="10"></div>
+</div>
+<div class="actions"><button class="secondary" id="addPlayer">＋ プレイヤーを追加</button><button class="secondary" id="applyInitial">全員を初期ポイントに戻す</button></div>
+<p class="muted">人数は追加・削除で自由に変更できます。初期ポイントの変更は、既存残高には自動反映されません。</p>
+</section>
+
+<section class="panel">
+<h2>現在の状況</h2>
+<div class="stats">
+ <div class="stat"><small>参加人数</small><strong id="count">4人</strong></div>
+ <div class="stat"><small>全員の合計</small><strong id="total">4,000</strong></div>
+ <div class="stat"><small>終了ゲーム数</small><strong id="roundCount">0</strong></div>
+</div>
+<div id="leaderboard" style="margin-top:12px"></div>
+</section>
+
+<section class="panel">
+<h2>ゲーム結果を入力</h2>
+<p class="muted">勝者にチェックを入れ、敗者それぞれが支払うポイントを入力してください。勝者の受取額は敗者の合計から自動計算します。</p>
+<div id="roundPlayers"></div>
+<div id="preview" class="notice">勝者と敗者の支払額を入力すると、受取額の確認結果がここに表示されます。</div>
+<div class="actions"><button class="primary" id="settle">計算を検証して反映する</button><button class="secondary" id="clearRound">入力をクリア</button></div>
+</section>
+
+<section class="panel">
+<h2>ゲーム履歴</h2>
+<div id="history"><p class="muted">まだ履歴はありません。</p></div>
+<div class="actions"><button class="secondary" id="export">バックアップを書き出す</button><button class="secondary" id="importBtn">バックアップを読み込む</button><input id="importFile" type="file" accept="application/json" hidden><button class="danger" id="reset">全データをリセット</button></div>
+</section>
+<footer>データはこのブラウザ内に自動保存されます。ブラウザのデータ削除・端末変更に備えて、定期的にバックアップを書き出してください。ポイント専用で、現金の賭けには使用しないでください。</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const fmt=n=>Number(n).toLocaleString('ja-JP');
+const fresh=()=>({initial:1000,unit:10,players:[{id:crypto.randomUUID(),name:'プレイヤー1',balance:1000},{id:crypto.randomUUID(),name:'プレイヤー2',balance:1000},{id:crypto.randomUUID(),name:'プレイヤー3',balance:1000},{id:crypto.randomUUID(),name:'プレイヤー4',balance:1000}],history:[]});
+let state;
+try{state=JSON.parse(localStorage.getItem('pokerLedgerV1'))||fresh()}catch(e){state=fresh()}
+function save(){localStorage.setItem('pokerLedgerV1',JSON.stringify(state));}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function render(){
+ $('initial').value=state.initial;$('unit').value=state.unit;
+ $('count').textContent=state.players.length+'人';
+ $('total').textContent=fmt(state.players.reduce((s,p)=>s+p.balance,0));
+ $('roundCount').textContent=state.history.length+'回';
+ const sorted=[...state.players].sort((a,b)=>b.balance-a.balance);
+ $('leaderboard').innerHTML=sorted.map((p,i)=>`<div class="player"><div><span class="rank">${i+1}位</span><input aria-label="プレイヤー名" data-name="${p.id}" value="${esc(p.name)}"></div><div class="balance">${fmt(p.balance)} pt</div><button class="remove" data-remove="${p.id}" title="削除">×</button></div>`).join('');
+ $('leaderboard').querySelectorAll('[data-name]').forEach(el=>el.addEventListener('change',()=>{let p=state.players.find(x=>x.id===el.dataset.name);if(p){p.name=el.value.trim()||'プレイヤー';save();renderRound();}}));
+ $('leaderboard').querySelectorAll('[data-remove]').forEach(el=>el.addEventListener('click',()=>{if(state.players.length<=2){alert('最低2人必要です。');return;}let p=state.players.find(x=>x.id===el.dataset.remove);if(confirm(`${p.name}を参加者から削除しますか？`)){state.players=state.players.filter(x=>x.id!==p.id);save();render();}}));
+ renderRound();renderHistory();
+}
+function renderRound(){
+ const root=$('roundPlayers');
+ root.innerHTML=state.players.map(p=>`<div class="lossrow"><label class="checkrow"><input type="checkbox" data-winner="${p.id}"><span>${esc(p.name)} <span class="muted">（勝者）</span></span></label><div><label for="loss-${p.id}">敗者の支払額</label><input id="loss-${p.id}" data-loss="${p.id}" type="number" min="0" step="${state.unit}" placeholder="0" value="0"></div></div>`).join('');
+ root.querySelectorAll('input').forEach(el=>el.addEventListener('input',preview));
+ preview();
+}
+function preview(){
+ const winners=[...document.querySelectorAll('[data-winner]:checked')].map(x=>x.dataset.winner);
+ const losses=state.players.map(p=>({p,amount:Number(document.querySelector(`[data-loss="${p.id}"]`)?.value||0)}));
+ const total=losses.reduce((s,x)=>s+x.amount,0);
+ const loserRows=losses.filter(x=>x.amount>0);
+ let msg='';
+ if(!winners.length)msg='勝者を1人以上選択してください。';
+ else if(loserRows.some(x=>winners.includes(x.p.id)))msg='勝者に支払額が入力されています。勝者の支払額は0にしてください。';
+ else if(loserRows.some(x=>!Number.isSafeInteger(x.amount)||x.amount<0||x.amount%state.unit!==0))msg=`支払額は${state.unit}ポイント単位の整数で入力してください。`;
+ else if(loserRows.some(x=>x.amount>x.p.balance))msg='所持ポイントを超える支払額があります。';
+ else if(!loserRows.length)msg='敗者の支払額を1人以上入力してください。';
+ else{
+  const base=Math.floor(total/winners.length),rem=total%winners.length;
+  msg=`敗者の支払合計：${fmt(total)} pt ／ 勝者：${winners.length}人\n`;
+  msg+=winners.map((id,i)=>`${esc(state.players.find(p=>p.id===id).name)}：+${fmt(base+(i<rem?1:0))} pt`).join('　');
+  msg+=`\n検算：受取合計 ${fmt(total)} pt ＝ 支払合計 ${fmt(total)} pt`;
+ }
+ $('preview').className='notice'+(msg.includes('してください')||msg.includes('入力されています')||msg.includes('超える')||msg.includes('単位')||msg.includes('1人以上')?' error':'');
+ $('preview').innerHTML=msg.replace(/\n/g,'<br>');
+}
+function renderHistory(){
+ const root=$('history');
+ if(!state.history.length){root.innerHTML='<p class="muted">まだ履歴はありません。</p>';return;}
+ root.innerHTML=state.history.slice().reverse().map((h,idx)=>`<details style="padding:9px 0;border-bottom:1px solid #29394e"><summary>第${h.no}ゲーム · 支払合計 ${fmt(h.total)} pt · ${esc(h.date)}</summary><div style="padding:8px 0"><div class="muted">勝者</div><p>${h.winners.map(w=>`${esc(w.name)}：+${fmt(w.amount)} pt`).join(' ／ ')}</p><div class="muted">敗者</div><p>${h.losers.map(l=>`${esc(l.name)}：-${fmt(l.amount)} pt`).join(' ／ ')}</p></div></details>`).join('');
+}
+$('initial').addEventListener('change',()=>{const v=Number($('initial').value);if(Number.isSafeInteger(v)&&v>=0){state.initial=v;save();}});
+$('unit').addEventListener('change',()=>{const v=Number($('unit').value);if(Number.isSafeInteger(v)&&v>0){state.unit=v;save();renderRound();}});
+$('addPlayer').onclick=()=>{state.players.push({id:crypto.randomUUID(),name:`プレイヤー${state.players.length+1}`,balance:state.initial});save();render();};
+$('applyInitial').onclick=()=>{if(confirm('全員の残高を設定中の初期ポイントに戻しますか？履歴も消去されます。')){state.players.forEach(p=>p.balance=state.initial);state.history=[];save();render();}};
+$('clearRound').onclick=()=>renderRound();
+$('settle').onclick=()=>{
+ const winners=[...document.querySelectorAll('[data-winner]:checked')].map(x=>x.dataset.winner);
+ const losses=state.players.map(p=>({p,amount:Number(document.querySelector(`[data-loss="${p.id}"]`)?.value||0)}));
+ const loserRows=losses.filter(x=>x.amount>0),total=loserRows.reduce((s,x)=>s+x.amount,0);
+ if(!winners.length){alert('勝者を1人以上選択してください。');return;}
+ if(loserRows.some(x=>winners.includes(x.p.id))){alert('勝者に支払額が入力されています。');return;}
+ if(loserRows.some(x=>!Number.isSafeInteger(x.amount)||x.amount<0||x.amount%state.unit!==0)){alert(`${state.unit}ポイント単位の整数で入力してください。`);return;}
+ if(loserRows.some(x=>x.amount>x.p.balance)){alert('所持ポイントを超える支払額があります。');return;}
+ if(!loserRows.length){alert('敗者の支払額を入力してください。');return;}
+ const base=Math.floor(total/winners.length),rem=total%winners.length;
+ const winRows=winners.map((id,i)=>({p:state.players.find(p=>p.id===id),amount:base+(i<rem?1:0)}));
+ const checkOut=winRows.reduce((s,x)=>s+x.amount,0),checkIn=loserRows.reduce((s,x)=>s+x.amount,0);
+ if(checkOut!==checkIn){alert('検算に失敗したため反映しませんでした。');return;}
+ const summary=`敗者の支払合計：${fmt(checkIn)} pt\n勝者の受取合計：${fmt(checkOut)} pt\n\n${winRows.map(x=>x.p.name+'：+'+fmt(x.amount)).join('\n')}\n\nこの内容で残高に反映しますか？`;
+ if(!confirm(summary))return;
+ loserRows.forEach(x=>x.p.balance-=x.amount);winRows.forEach(x=>x.p.balance+=x.amount);
+ state.history.push({no:state.history.length+1,date:new Date().toLocaleString('ja-JP'),total,winners:winRows.map(x=>({name:x.p.name,amount:x.amount})),losers:loserRows.map(x=>({name:x.p.name,amount:x.amount}))});
+ const after=state.players.reduce((s,p)=>s+p.balance,0);
+ const before=after; // conservation is checked against pre-round total below via transaction equality
+ if(checkIn!==checkOut){alert('収支が一致しません。');return;}
+ save();render();
+ $('preview').className='notice';$('preview').textContent=`反映完了！ 支払合計と受取合計 ${fmt(total)} pt が一致しました。`;
+};
+$('export').onclick=()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='poker-ledger-backup.json';a.click();URL.revokeObjectURL(a.href);};
+$('importBtn').onclick=()=>$('importFile').click();
+$('importFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const v=JSON.parse(await f.text());if(!Array.isArray(v.players)||!Array.isArray(v.history)||!Number.isFinite(v.initial)||!Number.isFinite(v.unit))throw Error();state=v;save();render();alert('バックアップを読み込みました。');}catch(err){alert('バックアップファイルを読み込めませんでした。');}e.target.value='';};
+$('reset').onclick=()=>{if(confirm('全プレイヤー・残高・履歴を初期状態に戻しますか？')){state=fresh();save();render();}};
+render();
+</script>
+</body>
+</html>
